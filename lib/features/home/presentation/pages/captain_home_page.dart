@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
+import '../../../rides/presentation/pages/active_ride_page.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -22,6 +24,121 @@ class CaptainHomePage extends StatefulWidget {
 
 class _CaptainHomePageState extends State<CaptainHomePage> {
   bool online = false;
+  StreamSubscription<DatabaseEvent>? _ridesSubscription;
+  Timer? _dispatchTimer;
+  Map<dynamic, dynamic> _requests = {};
+  final Set<String> _dismissed = {};
+  bool _checking = false;
+  bool _dialogOpen = false;
+  bool _accepting = false;
+  String? _dispatchError;
+
+  void _syncDispatch() {
+    if (!online || !activated) {
+      _ridesSubscription?.cancel();
+      _ridesSubscription = null;
+      _dispatchTimer?.cancel();
+      _dispatchTimer = null;
+      _requests = {};
+      return;
+    }
+    if (_ridesSubscription != null) return;
+    _ridesSubscription = FirebaseDatabase.instance.ref('rideRequests')
+        .orderByChild('status').equalTo('searching').onValue.listen((event) {
+      final raw = event.snapshot.value;
+      _requests = raw is Map ? raw : {};
+      if (mounted && _dispatchError != null) setState(() => _dispatchError = null);
+      _checkRequests();
+    }, onError: (Object error) {
+      if (mounted) setState(() => _dispatchError = 'تعذر استقبال الرحلات: راجع الاتصال وصلاحيات Firebase');
+    });
+    _dispatchTimer = Timer.periodic(const Duration(seconds: 3), (_) => _checkRequests());
+  }
+
+  Future<void> _checkRequests() async {
+    if (!mounted || !online || !activated || _checking || _dialogOpen ||
+        ModalRoute.of(context)?.isCurrent != true || _requests.isEmpty) return;
+    _checking = true;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return;
+      final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 12)));
+      if (!mounted || !online || !activated || pos.accuracy > 150 ||
+          ModalRoute.of(context)?.isCurrent != true) return;
+      final candidates = <MapEntry<String, Map>>[];
+      for (final entry in _requests.entries) {
+        final data = entry.value;
+        if (data is! Map || data['vehicleType'] != CaptainSession.vehicleType ||
+            _dismissed.contains(entry.key.toString())) continue;
+        final pickup = data['pickup'];
+        final stamp = data['retryAt'] ?? data['createdAt'];
+        if (pickup is! Map || pickup['lat'] is! num || pickup['lng'] is! num || stamp is! num) continue;
+        if (DateTime.now().millisecondsSinceEpoch - stamp >= 60000) continue;
+        if (Geolocator.distanceBetween(pos.latitude, pos.longitude,
+            (pickup['lat'] as num).toDouble(), (pickup['lng'] as num).toDouble()) > 5000) continue;
+        candidates.add(MapEntry(entry.key.toString(), data));
+      }
+      if (candidates.isNotEmpty) await _showRequest(candidates.first.key, candidates.first.value);
+    } catch (_) {} finally { _checking = false; }
+  }
+
+  Future<void> _showRequest(String id, Map data) async {
+    _dialogOpen = true;
+    final ref = FirebaseDatabase.instance.ref('rideRequests/$id');
+    final price = data['fixedPrice'] ?? data['indicativePrice'];
+    if (price is! num || price <= 0) { _dialogOpen = false; return; }
+    SystemSound.play(SystemSoundType.alert);
+    HapticFeedback.heavyImpact();
+    bool accepted = false;
+    try {
+      await showDialog<void>(context: context, barrierDismissible: false, builder: (ctx) =>
+        StreamBuilder<DatabaseEvent>(stream: ref.onValue, builder: (ctx, snapshot) {
+          final raw = snapshot.data?.snapshot.value;
+          final available = raw is Map && raw['status'] == 'searching' && online && activated;
+          return StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+            backgroundColor: Colors.white,
+            title: const Text('رحلة جديدة', textAlign: TextAlign.center, style: TextStyle(color: AppColors.navy)),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('${price.toStringAsFixed(0)} جنيه', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: AppColors.navy)),
+              const SizedBox(height: 16),
+              Text('من: ${data['pickup']?['name'] ?? ''}', textDirection: TextDirection.rtl, style: const TextStyle(color: AppColors.navy)),
+              const SizedBox(height: 8),
+              Text('إلى: ${data['destination']?['name'] ?? ''}', textDirection: TextDirection.rtl, style: const TextStyle(color: AppColors.navy)),
+              if (!available) const Text('الطلب غير متاح الآن', style: TextStyle(color: Colors.red)),
+            ]),
+            actions: [
+              TextButton(onPressed: _accepting ? null : () { _dismissed.add(id); Navigator.pop(ctx); }, child: const Text('رفض / إغلاق')),
+              FilledButton(onPressed: !available || _accepting ? null : () async {
+                refresh(() => _accepting = true);
+                try {
+                  final result = await ref.runTransaction((raw) {
+                    if (!online || !activated || raw is! Map || raw['status'] != 'searching') return Transaction.abort();
+                    final stamp = raw['retryAt'] ?? raw['createdAt'];
+                    if (stamp is! num || DateTime.now().millisecondsSinceEpoch - stamp >= 60000) return Transaction.abort();
+                    return Transaction.success({...raw, 'status': 'accepted',
+                      'acceptedDriverId': CaptainSession.phoneKey,
+                      'acceptedDriverName': CaptainSession.name ?? 'كابتن Yalla Go',
+                      'acceptedVehicle': CaptainSession.vehicleModel ?? 'مركبة',
+                      'acceptedDriverRating': CaptainSession.rating,
+                      'acceptedPrice': price, 'acceptedAt': ServerValue.timestamp});
+                  });
+                  accepted = result.committed;
+                  if (ctx.mounted) Navigator.pop(ctx);
+                } catch (_) {
+                  if (ctx.mounted) refresh(() => _accepting = false);
+                } finally { _accepting = false; }
+              }, child: const Text('قبول الرحلة')),
+            ],
+          ));
+        }));
+      _dismissed.add(id);
+      if (accepted && mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => ActiveRidePage(rideId: id)));
+    } finally { _dialogOpen = false; }
+  }
+
   StreamSubscription<DatabaseEvent>? _captainSubscription;
 
   @override
@@ -34,7 +151,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         if (raw is Map) {
           final data = Map<String, dynamic>.from(raw);
           CaptainSession.hydrate(key, data);
-          if (mounted) setState(() => online = data['isOnline'] == true);
+          if (mounted) { setState(() => online = data['isOnline'] == true); _syncDispatch(); }
         }
       });
     }
@@ -43,6 +160,8 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
   @override
   void dispose() {
     _captainSubscription?.cancel();
+    _ridesSubscription?.cancel();
+    _dispatchTimer?.cancel();
     super.dispose();
   }
 
@@ -67,6 +186,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         'isOnline': next,
         'lastOnlineAt': ServerValue.timestamp,
       });
+      _syncDispatch();
     } catch (_) {
       if (mounted) setState(() => online = !next);
     }
@@ -266,6 +386,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
                 ),
               ),
             ),
+            if (_dispatchError != null) Positioned(top: 180, left: 16, right: 16, child: Material(color: Colors.white, child: Padding(padding: const EdgeInsets.all(10), child: Text(_dispatchError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red))))),
             const Positioned.fill(
               top: 180,
               bottom: 250,
@@ -394,7 +515,7 @@ class _BottomPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 13),
-          if (activated)
+          if (activated && online)
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
