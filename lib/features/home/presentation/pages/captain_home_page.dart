@@ -50,7 +50,8 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
       if (mounted && _dispatchError != null) setState(() => _dispatchError = null);
       _checkRequests();
     }, onError: (Object error) {
-      if (mounted) setState(() => _dispatchError = 'تعذر استقبال الرحلات: راجع الاتصال وصلاحيات Firebase');
+      debugPrint('Ride dispatch Firebase: $error');
+      if (mounted) setState(() => _dispatchError = 'تعذر استقبال الرحلات: $error');
     });
     _dispatchTimer = Timer.periodic(const Duration(seconds: 3), (_) => _checkRequests());
   }
@@ -82,7 +83,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         candidates.add(MapEntry(entry.key.toString(), data));
       }
       if (candidates.isNotEmpty) await _showRequest(candidates.first.key, candidates.first.value);
-    } catch (_) {} finally { _checking = false; }
+    } catch (error) { debugPrint('Ride dispatch GPS: $error'); } finally { _checking = false; }
   }
 
   Future<void> _showRequest(String id, Map data) async {
@@ -374,7 +375,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
                     ),
                     SizedBox(width: 6),
                     Text(
-                      'سوهاج',
+                      'موقعك الحالي',
                       textDirection: TextDirection.rtl,
                       style: TextStyle(
                         color: AppColors.navy,
@@ -387,11 +388,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
               ),
             ),
             if (_dispatchError != null) Positioned(top: 180, left: 16, right: 16, child: Material(color: Colors.white, child: Padding(padding: const EdgeInsets.all(10), child: Text(_dispatchError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red))))),
-            const Positioned.fill(
-              top: 180,
-              bottom: 250,
-              child: Center(child: _CaptainMapMarker()),
-            ),
+
             Positioned(
               left: 12,
               right: 12,
@@ -688,6 +685,8 @@ class _MapBackground extends StatefulWidget {
 
 class _MapBackgroundState extends State<_MapBackground> {
   Position? position;
+  final MapController controller = MapController();
+  bool ready = false;
 
   @override
   void initState() {
@@ -709,31 +708,35 @@ class _MapBackgroundState extends State<_MapBackground> {
           accuracy: LocationAccuracy.high,
         ),
       );
-      if (mounted) setState(() => position = value);
+      if (mounted && value.accuracy <= 150) {
+        setState(() => position = value);
+        if (ready) controller.move(LatLng(value.latitude, value.longitude), 16);
+      }
     } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     final center = position == null
-        ? const LatLng(26.5569, 31.6948)
+        ? const LatLng(26.8, 30.8)
         : LatLng(position!.latitude, position!.longitude);
     return FlutterMap(
+      mapController: controller,
       options: MapOptions(
+        onMapReady: () { ready = true; if (position != null) controller.move(LatLng(position!.latitude, position!.longitude), 16); },
         initialCenter: center,
-        initialZoom: position == null ? 13.5 : 16,
+        initialZoom: position == null ? 6 : 16,
         minZoom: 4,
         maxZoom: 19,
       ),
       children: [
         TileLayer(
           urlTemplate:
-              'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-          subdomains: const ['a', 'b', 'c', 'd'],
+              'https://maps.geoapify.com/v1/tile/dark-matter/{z}/{x}/{y}.png?apiKey=a8769512c31849feb34e29d5083b7ce9',
           userAgentPackageName: 'com.example.yalla_go_captain',
           maxNativeZoom: 19,
         ),
-        MarkerLayer(
+        if (position != null) MarkerLayer(
           markers: [
             Marker(
               point: center,
@@ -746,7 +749,7 @@ class _MapBackgroundState extends State<_MapBackground> {
         RichAttributionWidget(
           attributions: const [
             TextSourceAttribution('OpenStreetMap contributors'),
-            TextSourceAttribution('CARTO'),
+            TextSourceAttribution('Geoapify'),
           ],
         ),
       ],
