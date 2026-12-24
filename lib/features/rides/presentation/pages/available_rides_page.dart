@@ -13,8 +13,10 @@ class AvailableRidesPage extends StatelessWidget {
     backgroundColor: AppColors.background,
     appBar: AppBar(title: const Text('الرحلات القريبة'), backgroundColor: Colors.transparent),
     body: StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('rideRequests').onValue,
+      stream: FirebaseDatabase.instance.ref('rideRequests').orderByChild('status').equalTo('searching').onValue,
       builder: (context, snapshot) {
+        if (snapshot.hasError) return Center(child: Text('تعذر تحميل الرحلات: ${snapshot.error}', textAlign: TextAlign.center));
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         final rides = <Map<String, dynamic>>[];
         final raw = snapshot.data?.snapshot.value;
         if (raw is Map) {
@@ -22,7 +24,9 @@ class AvailableRidesPage extends StatelessWidget {
             if (value is Map) {
               final data = Map<String, dynamic>.from(value);
               if (data['status'] == 'searching' &&
-                  data['vehicleType'] == CaptainSession.vehicleType) {
+                  data['vehicleType'] == CaptainSession.vehicleType &&
+                  (data['retryAt'] ?? data['createdAt']) is num &&
+                  DateTime.now().millisecondsSinceEpoch - ((data['retryAt'] ?? data['createdAt']) as num) < 60000) {
                 data['_key'] = key.toString();
                 rides.add(data);
               }
@@ -121,6 +125,8 @@ class _RideCard extends StatelessWidget {
     try {
       final result = await FirebaseDatabase.instance.ref('rideRequests/$rideId').runTransaction((raw) {
         if (raw is! Map || raw['status'] != 'searching') return Transaction.abort();
+        final stamp = raw['retryAt'] ?? raw['createdAt'];
+        if (stamp is! num || DateTime.now().millisecondsSinceEpoch - stamp >= 60000) return Transaction.abort();
         final price = raw['fixedPrice'] ?? raw['indicativePrice'];
         if (price is! num || price <= 0) return Transaction.abort();
         return Transaction.success({...raw, 'status':'accepted', 'acceptedDriverId':driverId,
