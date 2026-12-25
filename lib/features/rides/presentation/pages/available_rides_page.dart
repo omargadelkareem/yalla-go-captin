@@ -119,6 +119,8 @@ class _RideCard extends StatelessWidget {
   );
 
   Future<void> _offer(BuildContext context, double suggested) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final rideId = data['_key'].toString();
     final driverId = CaptainSession.phoneKey;
     if (driverId == null) return;
@@ -130,17 +132,17 @@ class _RideCard extends StatelessWidget {
         final price = raw['fixedPrice'] ?? raw['indicativePrice'];
         if (price is! num || price <= 0) return Transaction.abort();
         return Transaction.success({...raw, 'status':'accepted', 'acceptedDriverId':driverId,
-          'acceptedDriverName':CaptainSession.name ?? 'كابتن Yalla Go',
+          'acceptedDriverPhone':CaptainSession.phone ?? '', 'acceptedDriverName':CaptainSession.name ?? 'كابتن Yalla Go',
           'acceptedVehicle':CaptainSession.vehicleModel ?? 'مركبة',
           'acceptedDriverRating':CaptainSession.rating,
           'acceptedPrice':price, 'acceptedAt':ServerValue.timestamp});
       });
-      if (!context.mounted) return;
+      if (!navigator.mounted) return;
       if (!result.committed) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرحلة لم تعد متاحة')));
+        messenger.showSnackBar(const SnackBar(content: Text('الرحلة لم تعد متاحة')));
         return;
       }
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ActiveRidePage(rideId: rideId)));
+      navigator.pushReplacement(MaterialPageRoute(builder: (_) => ActiveRidePage(rideId: rideId)));
     } catch (_) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر قبول الرحلة')));
     }
