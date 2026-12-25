@@ -16,6 +16,7 @@ import '../../../rides/presentation/pages/available_rides_page.dart';
 import '../../../history/presentation/pages/ride_history_page.dart';
 import '../../../wallet/presentation/pages/wallet_page.dart';
 import '../../../more/presentation/pages/more_page.dart';
+import '../../../profile/presentation/pages/captain_profile_page.dart';
 
 class CaptainHomePage extends StatefulWidget {
   const CaptainHomePage({super.key});
@@ -235,434 +236,91 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         MaterialPageRoute(builder: (_) => const WalletTopUpPage()),
       );
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFEAF1F4),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            const Positioned.fill(child: _MapBackground()),
-            Positioned(
-              top: 18,
-              left: 18,
-              right: 18,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _GlassButton(
-                    icon: Icons.menu_rounded,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MorePage()),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(.94),
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x12062B46),
-                          blurRadius: 20,
-                          offset: Offset(0, 7),
-                        ),
-                      ],
-                    ),
-                    child: const Row(
-                      children: [
-                        _MiniBrandMark(),
-                        SizedBox(width: 8),
-                        Text(
-                          'Yalla Go',
-                          style: TextStyle(
-                            color: AppColors.navy,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _GlassButton(
-                    icon: Icons.notifications_none_rounded,
-                    onTap: () {},
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              top: 94,
-              left: 20,
-              right: 20,
-              child: GestureDetector(
-                onTap: _toggleOnline,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: online ? AppColors.navy : Colors.white,
-                    borderRadius: BorderRadius.circular(26),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x1B062B46),
-                        blurRadius: 28,
-                        offset: Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    textDirection: TextDirection.rtl,
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: online
-                              ? AppColors.turquoise
-                              : AppColors.surfaceSoft,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Icon(
-                          online
-                              ? Icons.power_settings_new_rounded
-                              : Icons.power_settings_new_rounded,
-                          color: online ? Colors.white : AppColors.navy,
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(width: 13),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              online ? 'متصل وجاهز' : 'أنت غير متصل',
-                              textDirection: TextDirection.rtl,
-                              style: TextStyle(
-                                color: online
-                                    ? Colors.white
-                                    : AppColors.textDark,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              online
-                                  ? 'هنعرض لك الرحلات القريبة فور وصولها'
-                                  : activated
-                                      ? 'اضغط هنا وابدأ استقبال الرحلات'
-                                      : 'استقبال الرحلات غير مفعل من الإدارة',
-                              textDirection: TextDirection.rtl,
-                              style: TextStyle(
-                                color: online
-                                    ? Colors.white.withOpacity(.68)
-                                    : AppColors.textMuted,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: online
-                              ? const Color(0xFF56E29A)
-                              : const Color(0xFFBCC8CE),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 210,
-              right: 24,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(.92),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x10000000), blurRadius: 16),
-                  ],
-                ),
-                child: const Row(
-                  textDirection: TextDirection.rtl,
-                  children: [
-                    Icon(
-                      Icons.my_location_rounded,
-                      size: 15,
-                      color: AppColors.turquoiseDark,
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      'موقعك الحالي',
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_dispatchError != null) Positioned(top: 180, left: 16, right: 16, child: Material(color: Colors.white, child: Padding(padding: const EdgeInsets.all(10), child: Text(_dispatchError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red))))),
-
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 12,
-              child: _BottomPanel(
-                activated: activated,
-                approved: approved,
-                online: online,
-                onWallet: _openWallet,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomPanel extends StatelessWidget {
-  const _BottomPanel({
-    required this.activated,
-    required this.approved,
-    required this.online,
-    required this.onWallet,
-  });
-
-  final bool activated;
-  final bool approved;
-  final bool online;
-  final VoidCallback onWallet;
+  void _open(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
   @override
   Widget build(BuildContext context) {
-    final subtitle = !approved
-        ? 'حسابك قيد المراجعة'
-        : !activated
-            ? 'اشحن المحفظة لتبدأ استقبال الرحلات'
-            : online
-                ? 'أنت الآن متاح للرحلات القريبة'
-                : 'اتصل علشان تبدأ استقبال الرحلات';
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x24062B46),
-            blurRadius: 34,
-            offset: Offset(0, -8),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 38,
-            height: 4,
-            decoration: BoxDecoration(
-              color: const Color(0xFFDCE5E9),
-              borderRadius: BorderRadius.circular(20),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            textDirection: TextDirection.rtl,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE9FAFB),
-                  borderRadius: BorderRadius.circular(17),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: AppColors.turquoiseDark,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const Text(
-                      'رصيد المحفظة',
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '${CaptainSession.walletBalance.toStringAsFixed(0)} جنيه',
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              subtitle,
-              textDirection: TextDirection.rtl,
-              style: const TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 13),
-          if (activated && online)
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const AvailableRidesPage(),
-                  ),
-                ),
-                icon: const Icon(Icons.local_taxi_rounded),
-                label: const Text('الرحلات المتاحة'),
-              ),
-            ),
-          if (activated) const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const RideHistoryPage()),
-                  ),
-                  icon: const Icon(Icons.history_rounded, size: 19),
-                  label: const Text('رحلاتي'),
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const WalletPage()),
-                  ),
-                  icon: const Icon(Icons.account_balance_wallet_outlined, size: 19),
-                  label: const Text('المحفظة'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onWallet,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 21),
-              label: const Text(
-                'شحن المحفظة',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-            ),
-          ),
-          const SizedBox(height: 9),
-          const Text(
-            'حوّل على 01115057318 وارفع الإيصال للمراجعة',
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
+    final connected = online && activated;
+    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(18,12,18,14), child: Row(children: [
+          _HomeIcon(icon: Icons.menu_rounded, onTap: () => _open(const MorePage())),
+          const SizedBox(width:12),
+          Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('Yalla Go  /  CAPTAIN',textDirection:TextDirection.ltr,style:TextStyle(color:AppColors.turquoiseDark,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1)),
+            Text('أهلاً، ${CaptainSession.name ?? 'كابتن'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.navy,fontSize:19,fontWeight:FontWeight.w900)),
+          ])),
+          _HomeIcon(icon:Icons.account_balance_wallet_outlined,onTap:()=>_open(const WalletPage())),
+        ])),
+        Expanded(child: Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:ClipRRect(borderRadius:BorderRadius.circular(24),child:Stack(children:[
+          const Positioned.fill(child:_MapBackground()),
+          Positioned(top:12,right:12,left:12,child:Material(color:AppColors.navy,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
+            Container(width:10,height:10,decoration:BoxDecoration(shape:BoxShape.circle,color:connected?const Color(0xFF56E29A):Colors.grey)),
+            const SizedBox(width:10),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(connected?'أنت متصل الآن':'أنت غير متصل',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:15)),
+              Text(connected?'في انتظار رحلة قريبة':activated?'ابدأ استقبال الرحلات':'راجع حالة تفعيل الحساب',style:const TextStyle(color:Colors.white70,fontSize:11)),
+            ])),
+            Switch(value:connected,onChanged:activated?(_)=>_toggleOnline():null,activeColor:AppColors.turquoise),
+          ])))),
+          if(_dispatchError!=null) Positioned(top:100,right:12,left:12,child:Material(color:Colors.white,borderRadius:BorderRadius.circular(12),child:Padding(padding:const EdgeInsets.all(10),child:Text(_dispatchError!,style:const TextStyle(color:Colors.red,fontSize:12))))),
+        ])))),
+        Padding(padding:const EdgeInsets.fromLTRB(16,14,16,8),child:Column(children:[
+          Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:AppColors.navy,borderRadius:BorderRadius.circular(22)),child:Row(children:[
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('رصيد المحفظة',style:TextStyle(color:Colors.white70,fontSize:12)),
+              Text('${CaptainSession.walletBalance.toStringAsFixed(2)} ج',style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w900)),
+            ])),
+            FilledButton.icon(onPressed:_openWallet,style:FilledButton.styleFrom(backgroundColor:AppColors.turquoise,foregroundColor:AppColors.navy),icon:const Icon(Icons.add,size:19),label:const Text('شحن')),
+          ])),
+          const SizedBox(height:10),
+          Row(children:[
+            Expanded(child:_HomeStat(icon:Icons.route_outlined,label:'إجمالي الرحلات',value:'${CaptainSession.tripsCount}')),
+            const SizedBox(width:10),
+            Expanded(child:_HomeStat(icon:Icons.star_rounded,label:'التقييم',value:CaptainSession.rating.toStringAsFixed(1))),
+          ]),
+          const SizedBox(height:10),
+          SizedBox(width:double.infinity,height:48,child:FilledButton.icon(
+            onPressed:connected?()=>_open(const AvailableRidesPage()):activated?_toggleOnline:_openWallet,
+            style:FilledButton.styleFrom(backgroundColor:AppColors.turquoise,foregroundColor:AppColors.navy,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15))),
+            icon:Icon(connected?Icons.local_taxi_outlined:activated?Icons.power_settings_new:Icons.account_balance_wallet_outlined),
+            label:Text(connected?'الرحلات المتاحة':activated?'ابدأ استقبال الرحلات':'مراجعة المحفظة',style:const TextStyle(fontWeight:FontWeight.w900)),
+          )),
+        ])),
+      ])),
+      bottomNavigationBar: SafeArea(top:false,child:Container(decoration:const BoxDecoration(color:Colors.white,border:Border(top:BorderSide(color:Color(0xFFE5EBEF)))),padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
+        _nav(Icons.map_outlined,'الرئيسية',true,(){}),
+        _nav(Icons.history_rounded,'رحلاتي',false,()=>_open(const RideHistoryPage())),
+        _nav(Icons.account_balance_wallet_outlined,'المحفظة',false,()=>_open(const WalletPage())),
+        _nav(Icons.person_outline,'حسابي',false,()=>_open(const CaptainProfilePage())),
+      ]))),
+    ));
   }
+  Widget _nav(IconData icon,String label,bool selected,VoidCallback tap)=>Expanded(child:InkWell(onTap:tap,child:Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Icon(icon,color:selected?AppColors.turquoiseDark:AppColors.textMuted,size:24),
+    const SizedBox(height:3),Text(label,style:TextStyle(fontSize:11,fontWeight:selected?FontWeight.w900:FontWeight.w600,color:selected?AppColors.turquoiseDark:AppColors.textMuted)),
+  ]))));
 }
 
-class _GlassButton extends StatelessWidget {
-  const _GlassButton({required this.icon, required this.onTap});
-
+class _HomeIcon extends StatelessWidget {
+  const _HomeIcon({required this.icon,required this.onTap});
   final IconData icon;
   final VoidCallback onTap;
-
   @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white.withOpacity(.94),
-        borderRadius: BorderRadius.circular(17),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(17),
-          child: SizedBox(
-            width: 46,
-            height: 46,
-            child: Icon(icon, color: AppColors.navy, size: 22),
-          ),
-        ),
-      );
+  Widget build(BuildContext context)=>Material(color:Colors.white,borderRadius:BorderRadius.circular(15),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(15),child:SizedBox(width:46,height:46,child:Icon(icon,color:AppColors.navy))));
 }
 
-class _MiniBrandMark extends StatelessWidget {
-  const _MiniBrandMark();
-
+class _HomeStat extends StatelessWidget {
+  const _HomeStat({required this.icon,required this.label,required this.value});
+  final IconData icon;
+  final String label,value;
   @override
-  Widget build(BuildContext context) => Container(
-        width: 27,
-        height: 27,
-        decoration: BoxDecoration(
-          color: AppColors.navy,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: const Icon(
-          Icons.near_me_rounded,
-          color: AppColors.turquoise,
-          size: 15,
-        ),
-      );
+  Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16)),child:Row(children:[
+    Icon(icon,color:AppColors.turquoiseDark,size:23),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(label,style:const TextStyle(color:AppColors.textMuted,fontSize:10)),Text(value,style:const TextStyle(color:AppColors.navy,fontSize:19,fontWeight:FontWeight.w900)),
+    ]))
+  ]));
 }
 
 class _CaptainMapMarker extends StatelessWidget {
