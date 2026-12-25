@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
 import '../../../../core/session/captain_session.dart';
+import '../../../../core/widgets/ride_chat_page.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class ActiveRidePage extends StatefulWidget {
@@ -175,6 +176,7 @@ class _ActiveRidePageState extends State<ActiveRidePage> {
       Padding(padding: const EdgeInsets.all(18),child: Directionality(textDirection: TextDirection.rtl,child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
         ListTile(contentPadding: EdgeInsets.zero,leading: const CircleAvatar(child: Icon(Icons.person)),title: Text(data['riderName']?.toString() ?? 'الراكب',style: const TextStyle(fontWeight: FontWeight.bold)),subtitle: Text(data['riderPhone']?.toString() ?? '')),
         Text((data[status == 'in_progress' ? 'destination' : 'pickup'] as Map?)?['name']?.toString() ?? 'جاري تحميل الموقع',maxLines: 2,overflow: TextOverflow.ellipsis),
+        if (!done) Row(children: [Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RideChatPage(rideId: widget.rideId, role: 'captain'))), icon: const Icon(Icons.chat_bubble_outline), label: const Text('رسالة'))), const SizedBox(width: 10), Expanded(child: FilledButton.icon(onPressed: () => callRideContact(context, data['riderPhone']?.toString() ?? ''), icon: const Icon(Icons.call), label: const Text('اتصال')))]),
         const Divider(),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,children: [
           _metric('المسافة المتبقية',remainingKm == null ? '—' : '${remainingKm!.toStringAsFixed(1)} كم'),
