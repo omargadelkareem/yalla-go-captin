@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import '../../../rides/presentation/pages/active_ride_page.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -34,6 +35,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
   String? _dispatchError;
 
   void _syncDispatch() {
+    debugPrint('Dispatch gate: online=$online activated=$activated vehicle=${CaptainSession.vehicleType} auth=${FirebaseAuth.instance.currentUser != null}');
     if (!online || !activated) {
       _ridesSubscription?.cancel();
       _ridesSubscription = null;
@@ -47,6 +49,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         .orderByChild('status').equalTo('searching').onValue.listen((event) {
       final raw = event.snapshot.value;
       _requests = raw is Map ? raw : {};
+      debugPrint('Dispatch received: ${_requests.length} searching rides');
       if (mounted && _dispatchError != null) setState(() => _dispatchError = null);
       _checkRequests();
     }, onError: (Object error) {
@@ -61,25 +64,31 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         ModalRoute.of(context)?.isCurrent != true || _requests.isEmpty) return;
     _checking = true;
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) return;
+      if (!await Geolocator.isLocationServiceEnabled()) { debugPrint('Dispatch rejected: GPS disabled'); return; }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return;
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) { debugPrint('Dispatch rejected: GPS permission'); return; }
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 12)));
+      debugPrint('Dispatch GPS accuracy: ${pos.accuracy}');
       if (!mounted || !online || !activated || pos.accuracy > 150 ||
           ModalRoute.of(context)?.isCurrent != true) return;
       final candidates = <MapEntry<String, Map>>[];
       for (final entry in _requests.entries) {
         final data = entry.value;
+        debugPrint('Dispatch candidate ${entry.key}: vehicle=${data is Map ? data['vehicleType'] : null}');
         if (data is! Map || data['vehicleType'] != CaptainSession.vehicleType ||
             _dismissed.contains(entry.key.toString())) continue;
         final pickup = data['pickup'];
         final stamp = data['retryAt'] ?? data['createdAt'];
-        if (pickup is! Map || pickup['lat'] is! num || pickup['lng'] is! num || stamp is! num) continue;
-        if (DateTime.now().millisecondsSinceEpoch - stamp >= 60000) continue;
-        if (Geolocator.distanceBetween(pos.latitude, pos.longitude,
-            (pickup['lat'] as num).toDouble(), (pickup['lng'] as num).toDouble()) > 5000) continue;
+        if (pickup is! Map || pickup['lat'] is! num || pickup['lng'] is! num || stamp is! num) { debugPrint('Dispatch rejected: invalid pickup or timestamp'); continue; }
+        final age = DateTime.now().millisecondsSinceEpoch - stamp;
+        debugPrint('Dispatch age ms: $age');
+        if (age >= 60000) continue;
+        final distance = Geolocator.distanceBetween(pos.latitude, pos.longitude,
+            (pickup['lat'] as num).toDouble(), (pickup['lng'] as num).toDouble());
+        debugPrint('Dispatch pickup distance meters: $distance');
+        if (distance > 5000) continue;
         candidates.add(MapEntry(entry.key.toString(), data));
       }
       if (candidates.isNotEmpty) await _showRequest(candidates.first.key, candidates.first.value);
