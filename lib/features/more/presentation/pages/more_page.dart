@@ -1,4 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
+import '../../../auth/presentation/pages/phone_login_page.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/session/captain_session.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -27,9 +29,15 @@ class MorePage extends StatelessWidget {
       const SizedBox(height:12),
       OutlinedButton.icon(
         onPressed:() async {
+          final key = CaptainSession.phoneKey;
+          if (key != null) {
+            try {
+              await FirebaseDatabase.instance.ref('captains/$key').update({'isOnline': false}).timeout(const Duration(seconds: 5));
+            } catch (_) {}
+          }
           await FirebaseAuth.instance.signOut();
           await CaptainSession.logout();
-          if(context.mounted) Navigator.of(context).popUntil((route)=>route.isFirst);
+          if(context.mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const PhoneLoginPage()), (_) => false);
         },
         icon:const Icon(Icons.logout_rounded),label:const Text('تسجيل الخروج'),
         style:OutlinedButton.styleFrom(foregroundColor:Colors.red.shade700,minimumSize:const Size.fromHeight(52)),
