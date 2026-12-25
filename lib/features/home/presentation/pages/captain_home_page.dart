@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
 import '../../../rides/presentation/pages/active_ride_page.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -25,6 +26,19 @@ class CaptainHomePage extends StatefulWidget {
 
 class _CaptainHomePageState extends State<CaptainHomePage> {
   bool online = false;
+  final _notifications = FlutterLocalNotificationsPlugin();
+  final Set<String> _notified = {};
+  Future<void> _initNotifications() async {
+    try {
+      await _notifications.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+      await _notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+    } catch (e) { debugPrint('Notification init: $e'); }
+  }
+  Future<void> _notifyRide(String id, Map data) async {
+    final token = '$id-${data['retryAt'] ?? data['createdAt']}';
+    if (!_notified.add(token)) return;
+    try { await _notifications.show(token.hashCode & 0x7fffffff, 'رحلة جديدة', 'افتح يلا جو لقبول الرحلة', const NotificationDetails(android: AndroidNotificationDetails('captain_requests', 'طلبات الرحلات', importance: Importance.max, priority: Priority.high, playSound: true))); } catch (e) { debugPrint('Notification show: $e'); }
+  }
   StreamSubscription<DatabaseEvent>? _ridesSubscription;
   Timer? _dispatchTimer;
   Map<dynamic, dynamic> _requests = {};
@@ -62,7 +76,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
 
   Future<void> _checkRequests() async {
     if (!mounted || FirebaseAuth.instance.currentUser == null || !online || !activated || _checking || _dialogOpen ||
-        ModalRoute.of(context)?.isCurrent != true || _requests.isEmpty) return;
+        _requests.isEmpty) return;
     _requests.removeWhere((id, raw) {
       if (raw is! Map) return true;
       final stamp = raw['retryAt'] ?? raw['createdAt'];
@@ -78,8 +92,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 12)));
       debugPrint('Dispatch GPS accuracy: ${pos.accuracy}');
-      if (!mounted || !online || !activated || pos.accuracy > 150 ||
-          ModalRoute.of(context)?.isCurrent != true) return;
+      if (!mounted || !online || !activated || pos.accuracy > 150) return;
       final candidates = <MapEntry<String, Map>>[];
       for (final entry in _requests.entries) {
         final data = entry.value;
@@ -98,7 +111,11 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         if (distance > 5000) continue;
         candidates.add(MapEntry(entry.key.toString(), data));
       }
-      if (candidates.isNotEmpty) await _showRequest(candidates.first.key, candidates.first.value);
+      if (candidates.isNotEmpty) {
+        final candidate = candidates.first;
+        await _notifyRide(candidate.key, candidate.value);
+        if (mounted && ModalRoute.of(context)?.isCurrent == true && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) await _showRequest(candidate.key, candidate.value);
+      }
     } catch (error) { debugPrint('Ride dispatch GPS: $error'); } finally { _checking = false; }
   }
 
@@ -164,6 +181,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
   @override
   void initState() {
     super.initState();
+    _initNotifications();
     final key = CaptainSession.phoneKey;
     if (key != null) {
       _captainSubscription = FirebaseDatabase.instance.ref('captains/$key').onValue.listen((event) {
