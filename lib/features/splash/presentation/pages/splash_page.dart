@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
@@ -27,10 +28,11 @@ class _SplashPageState extends State<SplashPage> {
   Future<void> _restoreSession() async {
     await Future<void>.delayed(const Duration(milliseconds: 1300));
     final key = CaptainSession.savedPhoneKey;
-    if (key != null && key.isNotEmpty) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (key != null && key.isNotEmpty && user != null && user.email == '$key@captain.yallago.app') {
       try {
         final snap = await FirebaseDatabase.instance.ref('captains/$key').get();
-        if (snap.exists && snap.value is Map) {
+        if (snap.exists && snap.value is Map && (snap.value as Map)['authUid'] == user.uid) {
           CaptainSession.hydrate(
             key,
             Map<String, dynamic>.from(snap.value as Map),
@@ -50,6 +52,8 @@ class _SplashPageState extends State<SplashPage> {
         // Fall back to login when the stored session cannot be refreshed.
       }
     }
+    await CaptainSession.logout();
+    await FirebaseAuth.instance.signOut();
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
