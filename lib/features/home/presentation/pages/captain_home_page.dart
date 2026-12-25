@@ -48,7 +48,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
     _ridesSubscription = FirebaseDatabase.instance.ref('rideRequests')
         .orderByChild('status').equalTo('searching').onValue.listen((event) {
       final raw = event.snapshot.value;
-      _requests = raw is Map ? raw : {};
+      _requests = raw is Map ? Map<dynamic, dynamic>.from(raw) : {};
       debugPrint('Dispatch received: ${_requests.length} searching rides');
       if (mounted && _dispatchError != null) setState(() => _dispatchError = null);
       _checkRequests();
@@ -118,13 +118,15 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
           final available = raw is Map && raw['status'] == 'searching' && online && activated && stamp is num && DateTime.now().millisecondsSinceEpoch - stamp < 60000;
           return StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
             backgroundColor: Colors.white,
-            title: const Text('رحلة جديدة', textAlign: TextAlign.center, style: TextStyle(color: AppColors.navy)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+            title: const Column(children: [Icon(Icons.navigation_rounded, color: AppColors.turquoise, size: 36), SizedBox(height: 8), Text('رحلة جديدة', textAlign: TextAlign.center, style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w900))]),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('${price.toStringAsFixed(0)} جنيه', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: AppColors.navy)),
               const SizedBox(height: 16),
-              Text('من: ${data['pickup']?['name'] ?? ''}', textDirection: TextDirection.rtl, style: const TextStyle(color: AppColors.navy)),
+              ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.my_location, color: AppColors.turquoise), title: const Text('مكان الركوب', textDirection: TextDirection.rtl), subtitle: Text('${data['pickup']?['name'] ?? ''}', textDirection: TextDirection.rtl)),
               const SizedBox(height: 8),
-              Text('إلى: ${data['destination']?['name'] ?? ''}', textDirection: TextDirection.rtl, style: const TextStyle(color: AppColors.navy)),
+              ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.location_on, color: AppColors.navy), title: const Text('الوجهة', textDirection: TextDirection.rtl), subtitle: Text('${data['destination']?['name'] ?? ''}', textDirection: TextDirection.rtl)),
+              Text('${data['distanceKm'] ?? '—'} كم • ${data['durationMinutes'] ?? '—'} دقيقة', style: const TextStyle(color: AppColors.textMuted)),
               if (!available) const Text('الطلب غير متاح الآن', style: TextStyle(color: Colors.red)),
             ]),
             actions: [
