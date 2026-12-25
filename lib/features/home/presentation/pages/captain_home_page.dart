@@ -36,7 +36,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
 
   void _syncDispatch() {
     debugPrint('Dispatch gate: online=$online activated=$activated vehicle=${CaptainSession.vehicleType} auth=${FirebaseAuth.instance.currentUser != null}');
-    if (!online || !activated) {
+    if (!online || !activated || FirebaseAuth.instance.currentUser == null) {
       _ridesSubscription?.cancel();
       _ridesSubscription = null;
       _dispatchTimer?.cancel();
@@ -53,6 +53,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
       if (mounted && _dispatchError != null) setState(() => _dispatchError = null);
       _checkRequests();
     }, onError: (Object error) {
+      _requests = {};
       debugPrint('Ride dispatch Firebase: $error');
       if (mounted) setState(() => _dispatchError = 'تعذر استقبال الرحلات: $error');
     });
@@ -60,8 +61,14 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
   }
 
   Future<void> _checkRequests() async {
-    if (!mounted || !online || !activated || _checking || _dialogOpen ||
+    if (!mounted || FirebaseAuth.instance.currentUser == null || !online || !activated || _checking || _dialogOpen ||
         ModalRoute.of(context)?.isCurrent != true || _requests.isEmpty) return;
+    _requests.removeWhere((id, raw) {
+      if (raw is! Map) return true;
+      final stamp = raw['retryAt'] ?? raw['createdAt'];
+      return stamp is! num || DateTime.now().millisecondsSinceEpoch - stamp >= 60000;
+    });
+    if (_requests.isEmpty) return;
     _checking = true;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) { debugPrint('Dispatch rejected: GPS disabled'); return; }
@@ -107,7 +114,8 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
       await showDialog<void>(context: context, barrierDismissible: false, builder: (ctx) =>
         StreamBuilder<DatabaseEvent>(stream: ref.onValue, builder: (ctx, snapshot) {
           final raw = snapshot.data?.snapshot.value;
-          final available = raw is Map && raw['status'] == 'searching' && online && activated;
+          final stamp = raw is Map ? raw['retryAt'] ?? raw['createdAt'] : null;
+          final available = raw is Map && raw['status'] == 'searching' && online && activated && stamp is num && DateTime.now().millisecondsSinceEpoch - stamp < 60000;
           return StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
             backgroundColor: Colors.white,
             title: const Text('رحلة جديدة', textAlign: TextAlign.center, style: TextStyle(color: AppColors.navy)),
@@ -130,7 +138,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
                     if (stamp is! num || DateTime.now().millisecondsSinceEpoch - stamp >= 60000) return Transaction.abort();
                     return Transaction.success({...raw, 'status': 'accepted',
                       'acceptedDriverId': CaptainSession.phoneKey,
-                      'acceptedDriverName': CaptainSession.name ?? 'كابتن Yalla Go',
+                      'acceptedDriverPhone': CaptainSession.phone ?? '', 'acceptedDriverName': CaptainSession.name ?? 'كابتن Yalla Go',
                       'acceptedVehicle': CaptainSession.vehicleModel ?? 'مركبة',
                       'acceptedDriverRating': CaptainSession.rating,
                       'acceptedPrice': price, 'acceptedAt': ServerValue.timestamp});
@@ -158,7 +166,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
     if (key != null) {
       _captainSubscription = FirebaseDatabase.instance.ref('captains/$key').onValue.listen((event) {
         final raw = event.snapshot.value;
-        if (raw is Map) {
+        if (raw is Map && CaptainSession.phoneKey == key && FirebaseAuth.instance.currentUser != null) {
           final data = Map<String, dynamic>.from(raw);
           CaptainSession.hydrate(key, data);
           if (mounted) { setState(() => online = data['isOnline'] == true); _syncDispatch(); }
@@ -181,7 +189,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
       CaptainSession.rideAccessEnabled;
 
   Future<void> _toggleOnline() async {
-    if (!activated) {
+    if (FirebaseAuth.instance.currentUser == null || CaptainSession.phoneKey == null || !activated) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('استقبال الرحلات غير مفعل. راجع حالة الحساب والمحفظة')),
       );
