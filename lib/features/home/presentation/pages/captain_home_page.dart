@@ -75,6 +75,9 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
     _dispatchTimer = Timer.periodic(const Duration(seconds: 3), (_) => _checkRequests());
   }
 
+  double _radius(num age) => age < 10000 ? 5000 : age < 20000 ? 8000 : age < 30000 ? 12000 : age < 45000 ? 20000 : 30000;
+  String _requestToken(String id, Map data) => '$id-${data['retryAt'] ?? data['createdAt']}';
+
   Future<void> _checkRequests() async {
     if (!mounted || FirebaseAuth.instance.currentUser == null || !online || !activated || _checking || _dialogOpen ||
         _requests.isEmpty) return;
@@ -99,7 +102,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         final data = entry.value;
         debugPrint('Dispatch candidate ${entry.key}: vehicle=${data is Map ? data['vehicleType'] : null}');
         if (data is! Map || data['vehicleType'] != CaptainSession.vehicleType ||
-            _dismissed.contains(entry.key.toString())) continue;
+            _dismissed.contains(_requestToken(entry.key.toString(), data))) continue;
         final pickup = data['pickup'];
         final stamp = data['retryAt'] ?? data['createdAt'];
         if (pickup is! Map || pickup['lat'] is! num || pickup['lng'] is! num || stamp is! num) { debugPrint('Dispatch rejected: invalid pickup or timestamp'); continue; }
@@ -109,7 +112,9 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         final distance = Geolocator.distanceBetween(pos.latitude, pos.longitude,
             (pickup['lat'] as num).toDouble(), (pickup['lng'] as num).toDouble());
         debugPrint('Dispatch pickup distance meters: $distance');
-        if (distance > 5000) continue;
+        final radius = _radius(age);
+        debugPrint('Dispatch radius meters: $radius');
+        if (distance > radius) continue;
         candidates.add(MapEntry(entry.key.toString(), data));
       }
       if (candidates.isNotEmpty) {
@@ -148,7 +153,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
               if (!available) const Text('الطلب غير متاح الآن', style: TextStyle(color: Colors.red)),
             ]),
             actions: [
-              TextButton(onPressed: _accepting ? null : () { _dismissed.add(id); Navigator.pop(ctx); }, child: const Text('رفض / إغلاق')),
+              TextButton(onPressed: _accepting ? null : () { _dismissed.add(_requestToken(id, data)); Navigator.pop(ctx); }, child: const Text('رفض / إغلاق')),
               FilledButton(onPressed: !available || _accepting ? null : () async {
                 refresh(() => _accepting = true);
                 try {
@@ -172,7 +177,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
             ],
           ));
         }));
-      _dismissed.add(id);
+      _dismissed.add(_requestToken(id, data));
       if (accepted && mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => ActiveRidePage(rideId: id)));
     } finally { _dialogOpen = false; }
   }
@@ -236,7 +241,7 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         MaterialPageRoute(builder: (_) => const WalletTopUpPage()),
       );
 
-  void _open(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  void _open(Widget page) => Navigator.push(context, PageRouteBuilder<void>(pageBuilder: (_, __, ___) => page, transitionDuration: const Duration(milliseconds: 300), reverseTransitionDuration: const Duration(milliseconds: 240), transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(0.045, 0), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)), child: child))));
 
   @override
   Widget build(BuildContext context) {
@@ -255,11 +260,11 @@ class _CaptainHomePageState extends State<CaptainHomePage> {
         ])),
         Expanded(child: Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:ClipRRect(borderRadius:BorderRadius.circular(24),child:Stack(children:[
           const Positioned.fill(child:_MapBackground()),
-          Positioned(top:12,right:12,left:12,child:Material(color:AppColors.navy,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
+          Positioned(top:12,right:12,left:12,child:AnimatedContainer(duration:const Duration(milliseconds:300),curve:Curves.easeInOutCubic,decoration:BoxDecoration(color:connected?AppColors.navy:const Color(0xFF344653),borderRadius:BorderRadius.circular(18)),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
             Container(width:10,height:10,decoration:BoxDecoration(shape:BoxShape.circle,color:connected?const Color(0xFF56E29A):Colors.grey)),
             const SizedBox(width:10),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(connected?'أنت متصل الآن':'أنت غير متصل',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:15)),
+              AnimatedSwitcher(duration:const Duration(milliseconds:250),child:Text(connected?'أنت متصل الآن':'أنت غير متصل',key:ValueKey(connected),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:15))),
               Text(connected?'في انتظار رحلة قريبة':activated?'ابدأ استقبال الرحلات':'راجع حالة تفعيل الحساب',style:const TextStyle(color:Colors.white70,fontSize:11)),
             ])),
             Switch(value:connected,onChanged:activated?(_)=>_toggleOnline():null,activeColor:AppColors.turquoise),
